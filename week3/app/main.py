@@ -5,6 +5,7 @@ from collections import defaultdict, deque
 from math import ceil
 from fastapi import Depends, FastAPI, HTTPException, Query, Response, WebSocket, WebSocketDisconnect
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import func, or_, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -20,6 +21,7 @@ logger = logging.getLogger("taskpilot")
 Base.metadata.create_all(bind=engine)
 app = FastAPI(title="TaskPilot Blog API", version="1.0.0",
               description="Blog API with JWT authentication, posts, comments, likes and pagination.")
+app.mount("/app", StaticFiles(directory="week4/web", html=True), name="web")
 bearer = HTTPBearer(auto_error=False)
 _rate_buckets = defaultdict(deque)
 _request_count = 0
