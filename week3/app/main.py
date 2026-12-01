@@ -1,10 +1,11 @@
+import logging
 import os
 import time
 from collections import defaultdict, deque
 from math import ceil
-from fastapi import Depends, FastAPI, HTTPException, Query, Response
+from fastapi import Depends, FastAPI, HTTPException, Query, Response, WebSocket, WebSocketDisconnect
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import func, or_
+from sqlalchemy import func, or_, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -12,11 +13,44 @@ from . import models, schemas
 from .database import Base, engine, get_db
 from .security import create_access_token, hash_password, read_access_token, verify_password
 
+logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO").upper(),
+                    format="%(asctime)s %(levelname)s %(name)s %(message)s")
+logger = logging.getLogger("taskpilot")
+
 Base.metadata.create_all(bind=engine)
 app = FastAPI(title="TaskPilot Blog API", version="1.0.0",
               description="Blog API with JWT authentication, posts, comments, likes and pagination.")
 bearer = HTTPBearer(auto_error=False)
 _rate_buckets = defaultdict(deque)
+_request_count = 0
+_error_count = 0
+
+
+class LiveUpdates:
+    """Small in-process WebSocket broadcaster for live activity updates."""
+
+    def __init__(self):
+        self.connections = set()
+
+    async def connect(self, websocket: WebSocket):
+        await websocket.accept()
+        self.connections.add(websocket)
+
+    def disconnect(self, websocket: WebSocket):
+        self.connections.discard(websocket)
+
+    async def publish(self, event: dict):
+        disconnected = []
+        for connection in self.connections:
+            try:
+                await connection.send_json(event)
+            except Exception:
+                disconnected.append(connection)
+        for connection in disconnected:
+            self.disconnect(connection)
+
+
+live_updates = LiveUpdates()
 RATE_LIMIT = int(os.getenv("RATE_LIMIT", "60"))
 RATE_WINDOW = 60
 
@@ -32,7 +66,16 @@ async def rate_limit(request, call_next):
         return Response(content='{"detail":"Rate limit exceeded"}', status_code=429,
                         media_type="application/json", headers={"Retry-After": str(RATE_WINDOW)})
     bucket.append(now)
-    return await call_next(request)
+    started = time.perf_counter()
+    response = await call_next(request)
+    elapsed = (time.perf_counter() - started) * 1000
+    global _request_count, _error_count
+    _request_count += 1
+    if response.status_code >= 500:
+        _error_count += 1
+    logger.info("%s %s status=%s duration_ms=%.2f",
+                request.method, request.url.path, response.status_code, elapsed)
+    return response
 
 
 def current_user(credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
@@ -56,6 +99,44 @@ def find_post(db: Session, post_id: int):
 @app.get("/", tags=["health"])
 def root():
     return {"service": "TaskPilot Blog API", "docs": "/docs", "status": "running"}
+
+
+@app.get("/health/live", tags=["health"])
+def liveness():
+    return {"status": "alive"}
+
+
+@app.get("/health/ready", tags=["health"])
+def readiness(db: Session = Depends(get_db)):
+    try:
+        db.execute(text("SELECT 1"))
+        return {"status": "ready", "database": "connected"}
+    except Exception:
+        logger.exception("Readiness check failed")
+        raise HTTPException(status_code=503, detail="Database unavailable")
+
+
+@app.get("/metrics", tags=["monitoring"])
+def metrics():
+    body = (
+        "# HELP taskpilot_http_requests_total Total HTTP requests handled.\\n"
+        "# TYPE taskpilot_http_requests_total counter\\n"
+        f"taskpilot_http_requests_total {_request_count}\\n"
+        "# HELP taskpilot_http_server_errors_total Total HTTP 5xx responses.\\n"
+        "# TYPE taskpilot_http_server_errors_total counter\\n"
+        f"taskpilot_http_server_errors_total {_error_count}\\n"
+    )
+    return Response(content=body, media_type="text/plain; version=0.0.4")
+
+
+@app.websocket("/ws/updates")
+async def websocket_updates(websocket: WebSocket):
+    await live_updates.connect(websocket)
+    try:
+        while True:
+            await websocket.receive_text()
+    except WebSocketDisconnect:
+        live_updates.disconnect(websocket)
 
 
 @app.post("/auth/register", response_model=schemas.UserOut, status_code=201, tags=["authentication"])
@@ -93,6 +174,7 @@ def create_post(payload: schemas.PostCreate, db: Session = Depends(get_db), user
     db.add(post)
     db.commit()
     db.refresh(post)
+    await live_updates.publish({"type": "post.created", "post_id": post.id, "title": post.title})
     return post
 
 
