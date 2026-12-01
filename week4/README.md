@@ -5,7 +5,7 @@ Week 4 takes the Week 3 TaskPilot Blog API and adds the operational pieces neede
 ## Architecture
 
 ```text
-Client / Swagger UI
+Browser UI (/app) + Swagger UI (/docs)
         |
         v
   FastAPI application  <---- WebSocket /ws/updates
@@ -26,6 +26,7 @@ Client / Swagger UI
 
 The API keeps the Week 3 features: JWT authentication, post CRUD, comments, likes, search and pagination. Week 4 adds:
 
+- Lightweight browser frontend at `/app` for account creation, sign-in, publishing, listing and liking posts
 - Docker image built from the repository root
 - Docker Compose services for the API and PostgreSQL
 - GitHub Actions workflow to compile, test and build the image
@@ -67,7 +68,8 @@ Open:
 - Readiness: http://localhost:8000/health/ready
 - Prometheus metrics: http://localhost:8000/metrics
 - Prometheus: http://localhost:9090
-- Grafana: http://localhost:3000
+- Grafana: http://localhost:3000 (login: `admin` and the `GRAFANA_PASSWORD` from your `.env`)
+- TaskPilot web app: http://localhost:8000/app
 
 Stop the stack with:
 
@@ -129,6 +131,8 @@ week4/
   Dockerfile            Container image definition
   docker-compose.yml    API + PostgreSQL + monitoring stack
   prometheus.yml        Prometheus scrape configuration
+  grafana/              Provisioned Prometheus datasource and API overview dashboard
+  web/                  Lightweight browser frontend
   render.yaml           Render deployment blueprint
   .env.example          Local environment variable template
   README.md             Week 4 setup and operations guide
@@ -138,7 +142,7 @@ week4/
 
 ## Before calling this production-ready
 
-This is a learning project with production-oriented foundations, not a fully hardened commercial SaaS. Before real users or sensitive data are introduced, add database migrations, stronger automated security tests, shared Redis-backed rate limiting and WebSocket messaging, managed secrets, backups, TLS/custom domain configuration, alerting, and a formal deployment approval/release process.
+The web client is intentionally lightweight and served by FastAPI; it is not a separate React/Next.js build. This is a learning project with production-oriented foundations, not a fully hardened commercial SaaS. Before real users or sensitive data are introduced, add database migrations, stronger automated security tests, shared Redis-backed rate limiting and WebSocket messaging, managed secrets, backups, TLS/custom domain configuration, alerting, and a formal deployment approval/release process.
 
 ## Verification status
 
