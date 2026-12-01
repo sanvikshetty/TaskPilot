@@ -1,0 +1,32 @@
+{
+  "info": {
+    "name": "TaskPilot Blog API",
+    "description": "Starter requests for the Week 3 blog API.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Register",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "url": "{{baseUrl}}/auth/register",
+        "body": {"mode": "raw", "raw": "{\"username\":\"reader_01\",\"email\":\"reader@example.com\",\"password\":\"StrongPass123\"}"}
+      }
+    },
+    {
+      "name": "Login",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {"mode": "raw", "raw": "{\"username\":\"reader_01\",\"email\":\"reader@example.com\",\"password\":\"StrongPass123\"}"}
+      }
+    },
+    {
+      "name": "List posts",
+      "request": {"method": "GET", "url": "{{baseUrl}}/posts?page=1&page_size=10&search=python"}
+    }
+  ],
+  "variable": [{"key": "baseUrl", "value": "http://127.0.0.1:8000"}]
+}
