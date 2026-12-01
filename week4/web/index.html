@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TaskPilot — Team Blog</title>
+  <style>
+    :root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif;color:#182230;background:#f4f7fb}
+    *{box-sizing:border-box}body{margin:0}.shell{max-width:960px;margin:0 auto;padding:36px 20px}
+    header{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:28px}
+    h1{font-size:28px;margin:0}h1 span{color:#3867d6}.sub{color:#667085;margin:6px 0 0}
+    .panel{background:white;border:1px solid #e4e9f1;border-radius:16px;padding:22px;margin:16px 0;box-shadow:0 5px 18px #1b35540a}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}input,textarea{width:100%;padding:12px;border:1px solid #d7deea;border-radius:9px;font:inherit;margin:6px 0 12px}
+    textarea{min-height:110px;resize:vertical}.wide{grid-column:1/-1}button{border:0;border-radius:9px;padding:11px 16px;background:#315fce;color:white;font:inherit;font-weight:600;cursor:pointer}
+    button.secondary{background:#edf2ff;color:#294eaa}button:disabled{opacity:.5;cursor:not-allowed}
+    .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.post{border-top:1px solid #edf0f5;padding:18px 0}.post h3{margin:0 0 8px}.muted{color:#667085;font-size:13px}
+    .status{font-size:13px;color:#3867d6}.hidden{display:none!important}.empty{color:#667085;text-align:center;padding:24px}
+    @media(max-width:620px){.grid{grid-template-columns:1fr}.wide{grid-column:auto}header{align-items:flex-start;flex-direction:column}}
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div><h1><span>Task</span>Pilot</h1><p class="sub">A small space to publish and share ideas.</p></div>
+      <div class="row"><span id="live" class="status">Connecting to live updates…</span><button id="logout" class="secondary hidden">Log out</button></div>
+    </header>
+
+    <section id="auth" class="panel">
+      <h2>Welcome</h2>
+      <p class="muted">Create an account or sign in to publish a post.</p>
+      <div class="grid">
+        <label>Username<input id="username" autocomplete="username" placeholder="Your username"></label>
+        <label>Email<input id="email" type="email" autocomplete="email" placeholder="you@example.com"></label>
+        <label class="wide">Password<input id="password" type="password" autocomplete="current-password" placeholder="At least 8 characters"></label>
+      </div>
+      <div class="row"><button id="register">Create account</button><button id="login" class="secondary">Sign in</button></div>
+      <p id="authMessage" class="status" role="status"></p>
+    </section>
+
+    <section id="composer" class="panel hidden">
+      <h2>Write a post</h2>
+      <input id="title" maxlength="160" placeholder="Give your post a title">
+      <textarea id="content" placeholder="What's on your mind?"></textarea>
+      <button id="publish">Publish post</button>
+      <p id="postMessage" class="status" role="status"></p>
+    </section>
+
+    <section class="panel">
+      <div class="row" style="justify-content:space-between"><h2>Latest posts</h2><button id="refresh" class="secondary">Refresh</button></div>
+      <div id="posts"><p class="empty">Loading posts…</p></div>
+    </section>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let token = sessionStorage.getItem("taskpilot_token") || "";
+    const headers = () => token ? {"Authorization": "Bearer " + token, "Content-Type": "application/json"} : {"Content-Type":"application/json"};
+    function showSession(){
+      $("auth").classList.toggle("hidden", !!token);
+      $("composer").classList.toggle("hidden", !token);
+      $("logout").classList.toggle("hidden", !token);
+    }
+    async function request(path, options={}) {
+      const response = await fetch(path, {...options, headers:{...headers(), ...(options.headers||{})}});
+      const data = response.status === 204 ? null : await response.json().catch(()=>null);
+      if (!response.ok) throw new Error(data?.detail || "Request failed (" + response.status + ")");
+      return data;
+    }
+    async function authenticate(mode){
+      const username=$("username").value.trim(), email=$("email").value.trim(), password=$("password").value;
+      try{
+        if(mode==="register") await request("/auth/register",{method:"POST",body:JSON.stringify({username,email,password})});
+        const result=await request("/auth/login",{method:"POST",body:JSON.stringify({username,email,password})});
+        token=result.access_token; sessionStorage.setItem("taskpilot_token",token); showSession(); $("authMessage").textContent="You're signed in."; 
+      }catch(error){$("authMessage").textContent=error.message;}
+    }
+    async function loadPosts(){
+      try{
+        const result=await request("/posts?page=1&page_size=20");
+        $("posts").innerHTML="";
+        if(!result.items.length){$("posts").innerHTML='<p class="empty">No posts yet. Be the first to publish.</p>';return;}
+        result.items.forEach(post=>{
+          const article=document.createElement("article");article.className="post";
+          const heading=document.createElement("h3");heading.textContent=post.title;
+          const body=document.createElement("p");body.textContent=post.content;
+          const meta=document.createElement("p");meta.className="muted";meta.textContent="Post #"+post.id;
+          const actions=document.createElement("div");actions.className="row";
+          const like=document.createElement("button");like.className="secondary";like.textContent="Like";
+          like.onclick=async()=>{try{await request("/posts/"+post.id+"/like",{method:"POST"});like.textContent="Liked";}catch(e){like.textContent=e.message;}};
+          actions.append(like);
+          if(token){const remove=document.createElement("button");remove.className="secondary";remove.textContent="Delete";remove.onclick=async()=>{try{await request("/posts/"+post.id,{method:"DELETE"});loadPosts();}catch(e){alert(e.message);}};actions.append(remove);}
+          article.append(heading,body,meta,actions);$("posts").append(article);
+        });
+      }catch(error){$("posts").textContent=error.message;}
+    }
+    $("register").onclick=()=>authenticate("register");
+    $("login").onclick=()=>authenticate("login");
+    $("logout").onclick=()=>{token="";sessionStorage.removeItem("taskpilot_token");showSession();};
+    $("publish").onclick=async()=>{
+      try{await request("/posts",{method:"POST",body:JSON.stringify({title:$("title").value,content:$("content").value})});$("title").value="";$("content").value="";$("postMessage").textContent="Published.";loadPosts();}
+      catch(error){$("postMessage").textContent=error.message;}
+    };
+    $("refresh").onclick=loadPosts;
+    function connectLive(){
+      const scheme=location.protocol==="https:"?"wss":"ws";
+      const socket=new WebSocket(scheme+"://"+location.host+"/ws/updates");
+      socket.onopen=()=>{$("live").textContent="● Live updates connected";};
+      socket.onclose=()=>{$("live").textContent="Live updates reconnecting…";setTimeout(connectLive,2500);};
+      socket.onmessage=event=>{const update=JSON.parse(event.data);if(update.type==="post.created")loadPosts();};
+    }
+    showSession();loadPosts();connectLive();
+  </script>
+</body>
+</html>
