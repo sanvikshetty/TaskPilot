@@ -19,8 +19,8 @@ logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO").upper(),
 logger = logging.getLogger("taskpilot")
 
 Base.metadata.create_all(bind=engine)
-app = FastAPI(title="TaskPilot Blog API", version="1.0.0",
-              description="Blog API with JWT authentication, posts, comments, likes and pagination.")
+app = FastAPI(title="TaskPilot SaaS API", version="2.0.0",
+              description="TaskPilot full-stack publishing app with JWT authentication, REST endpoints, live WebSocket updates and monitoring.")
 app.mount("/app", StaticFiles(directory="week4/web", html=True), name="web")
 bearer = HTTPBearer(auto_error=False)
 _rate_buckets = defaultdict(deque)
