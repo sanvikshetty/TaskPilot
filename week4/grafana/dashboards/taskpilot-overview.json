@@ -1,0 +1,30 @@
+{
+  "id": null,
+  "uid": "taskpilot-overview",
+  "title": "TaskPilot API Overview",
+  "tags": ["taskpilot", "api"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Total HTTP Requests",
+      "gridPos": {"h": 9, "w": 12, "x": 0, "y": 0},
+      "targets": [{"refId": "A", "expr": "taskpilot_http_requests_total", "legendFormat": "Requests"}]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "HTTP 5xx Errors",
+      "gridPos": {"h": 9, "w": 12, "x": 12, "y": 0},
+      "targets": [{"refId": "A", "expr": "taskpilot_http_server_errors_total", "legendFormat": "Server errors"}]
+    }
+  ],
+  "time": {"from": "now-1h", "to": "now"},
+  "timepicker": {},
+  "templating": {"list": []},
+  "annotations": {"list": []}
+}
