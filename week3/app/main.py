@@ -169,7 +169,7 @@ def get_me(user: models.User = Depends(current_user)):
 
 
 @app.post("/posts", response_model=schemas.PostOut, status_code=201, tags=["posts"])
-def create_post(payload: schemas.PostCreate, db: Session = Depends(get_db), user=Depends(current_user)):
+async def create_post(payload: schemas.PostCreate, db: Session = Depends(get_db), user=Depends(current_user)):
     post = models.Post(title=payload.title.strip(), content=payload.content.strip(), author_id=user.id)
     db.add(post)
     db.commit()
