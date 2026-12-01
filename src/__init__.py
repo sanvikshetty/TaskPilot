@@ -1,1 +1,0 @@
-"""TaskPilot application package."""
