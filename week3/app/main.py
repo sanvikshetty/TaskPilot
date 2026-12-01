@@ -119,12 +119,12 @@ def readiness(db: Session = Depends(get_db)):
 @app.get("/metrics", tags=["monitoring"])
 def metrics():
     body = (
-        "# HELP taskpilot_http_requests_total Total HTTP requests handled.\\n"
-        "# TYPE taskpilot_http_requests_total counter\\n"
-        f"taskpilot_http_requests_total {_request_count}\\n"
-        "# HELP taskpilot_http_server_errors_total Total HTTP 5xx responses.\\n"
-        "# TYPE taskpilot_http_server_errors_total counter\\n"
-        f"taskpilot_http_server_errors_total {_error_count}\\n"
+        "# HELP taskpilot_http_requests_total Total HTTP requests handled.\n"
+        "# TYPE taskpilot_http_requests_total counter\n"
+        f"taskpilot_http_requests_total {_request_count}\n"
+        "# HELP taskpilot_http_server_errors_total Total HTTP 5xx responses.\n"
+        "# TYPE taskpilot_http_server_errors_total counter\n"
+        f"taskpilot_http_server_errors_total {_error_count}\n"
     )
     return Response(content=body, media_type="text/plain; version=0.0.4")
 
