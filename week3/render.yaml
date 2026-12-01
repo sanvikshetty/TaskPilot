@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: taskpilot-blog-api
+    runtime: python
+    plan: free
+    buildCommand: pip install -r week3/requirements.txt
+    startCommand: uvicorn week3.app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        value: sqlite:///./week3_blog.db
